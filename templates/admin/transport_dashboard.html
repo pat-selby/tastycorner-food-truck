@@ -1,0 +1,81 @@
+{% extends "admin/base_admin.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <h1 class="mt-4">Transport Command Center</h1>
+
+    <div class="row mt-4">
+        <!-- Stats Cards -->
+        <div class="col-md-3">
+            <div class="card bg-dark text-white">
+                <div class="card-body">
+                    <h5>Active Drivers</h5>
+                    <h2 id="activeDrivers">0</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark">
+                <div class="card-body">
+                    <h5>Active Rides</h5>
+                    <h2 id="activeRides">0</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5>Total Revenue</h5>
+                    <h2>$1,240.50</h2> <!-- Simulated -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">Live Fleet Map</div>
+                <div class="card-body" style="padding: 0;">
+                    <div id="adminMap" style="height: 500px; width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+
+<script>
+    var map = L.map('adminMap').setView([30.5, -90.5], 14);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
+
+    var markers = {};
+    var busIcon = L.icon({ iconUrl: 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png', iconSize: [32, 32] });
+    var carIcon = L.icon({ iconUrl: 'https://cdn-icons-png.flaticon.com/512/741/741407.png', iconSize: [32, 32] });
+
+    function updateMap() {
+        fetch('/api/transport/vehicles')
+            .then(r => r.json())
+            .then(vehicles => {
+                document.getElementById('activeDrivers').innerText = vehicles.length;
+                vehicles.forEach(v => {
+                    var icon = v.type === 'shuttle' ? busIcon : carIcon;
+                    if (markers[v.id]) {
+                        markers[v.id].setLatLng([v.current_lat, v.current_lng]);
+                    } else {
+                        markers[v.id] = L.marker([v.current_lat, v.current_lng], { icon: icon })
+                            .bindPopup(`<b>${v.driver_name}</b><br>${v.plate}`)
+                            .addTo(map);
+                    }
+                });
+            });
+    }
+
+    setInterval(updateMap, 3000);
+    updateMap();
+</script>
+{% endblock %}

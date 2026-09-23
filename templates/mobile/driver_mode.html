@@ -1,0 +1,173 @@
+{% extends "mobile/base_mobile.html" %}
+
+{% block content %}
+<div class="ios-header">
+    <h1 class="ios-title">Driver Mode</h1>
+</div>
+
+<div class="ios-content">
+    <!-- Status Card -->
+    <div class="ios-card" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h3 style="margin: 0;">You are <span id="statusText" style="color: var(--ios-red);">Offline</span></h3>
+            <p style="margin: 5px 0 0 0; color: var(--ios-gray); font-size: 14px;">{{ vehicle.model }} • {{
+                vehicle.plate }}</p>
+        </div>
+        <div class="toggle-switch" onclick="toggleStatus()"
+            style="width: 50px; height: 30px; background: #e9e9ea; border-radius: 15px; position: relative; cursor: pointer;">
+            <div id="toggleKnob"
+                style="width: 26px; height: 26px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: all 0.3s; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                {% extends "mobile/base_mobile.html" %}
+
+                {% block content %}
+                <div class="ios-header">
+                    <h1 class="ios-title">Driver Mode</h1>
+                </div>
+
+                <div class="ios-content">
+                    <!-- Status Card -->
+                    <div class="ios-card" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h3 style="margin: 0;">You are <span id="statusText"
+                                    style="color: var(--ios-red);">Offline</span></h3>
+                            <p style="margin: 5px 0 0 0; color: var(--ios-gray); font-size: 14px;">{{ vehicle.model }} •
+                                {{
+                                vehicle.plate }}</p>
+                        </div>
+                        <div class="toggle-switch" onclick="toggleStatus()"
+                            style="width: 50px; height: 30px; background: #e9e9ea; border-radius: 15px; position: relative; cursor: pointer;">
+                            <div id="toggleKnob"
+                                style="width: 26px; height: 26px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: all 0.3s; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                            </div>
+                        </div>
+                    </div>
+
+                    <h2 style="font-size: 20px; margin: 20px 0 10px 10px;">Nearby Requests</h2>
+
+                    <div id="requestsList">
+                        <div style="text-align: center; color: var(--ios-gray); padding: 40px;">
+                            Go online to see requests
+                        </div>
+                    </div>
+
+                    <!-- Hidden map for routing calculation -->
+                    <div id="routing-map"
+                        style="height: 200px; width: 100%; margin-top: 20px; border-radius: 12px; display: none;"></div>
+                </div>
+                {% endblock %}
+
+                {% block scripts %}
+                <!-- Leaflet Routing Machine -->
+                <link rel="stylesheet"
+                    href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+                <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+                <script>
+                    let isOnline = false;
+                    let map = null;
+                    let routingControl = null;
+
+                    function toggleStatus() {
+                        isOnline = !isOnline;
+                        const knob = document.getElementById('toggleKnob');
+                        const sw = document.querySelector('.toggle-switch');
+                        const text = document.getElementById('statusText');
+                        const mapDiv = document.getElementById('routing-map');
+
+                        if (isOnline) {
+                            knob.style.left = '22px';
+                            sw.style.background = 'var(--ios-green)';
+                            text.innerText = 'Online';
+                            text.style.color = 'var(--ios-green)';
+
+                            // Show map for routing
+                            mapDiv.style.display = 'block';
+                            if (!map) {
+                                map = L.map('routing-map').setView([30.5, -90.5], 15);
+                                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
+                            }
+
+                            startSimulatingRequests();
+
+                            // Simulate sending location
+                            if (navigator.geolocation) {
+                                navigator.geolocation.getCurrentPosition(pos => {
+                                    fetch('/api/transport/update_location', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            vehicle_id: {{ vehicle.id }},
+                                        lat: pos.coords.latitude,
+                                        lng: pos.coords.longitude
+                        })
+                            });
+                        });
+                    }
+            
+        } else {
+                        knob.style.left = '2px';
+                        sw.style.background = '#e9e9ea';
+                        text.innerText = 'Offline';
+                        text.style.color = 'var(--ios-red)';
+                        mapDiv.style.display = 'none';
+                        document.getElementById('requestsList').innerHTML = '<div style="text-align: center; color: var(--ios-gray); padding: 40px;">Go online to see requests</div>';
+                    }
+    }
+
+                    function startSimulatingRequests() {
+                        // Mock request for demo
+                        setTimeout(() => {
+                            if (!isOnline) return;
+                            document.getElementById('requestsList').innerHTML = `
+                <div class="ios-card">
+                    <div style="display: flex; justify-content: space-between;">
+                        <b>Library → Student Union</b>
+                        <span style="color: var(--ios-green); font-weight: bold;">$6.50</span>
+                    </div>
+                    <p style="color: var(--ios-gray); font-size: 14px;">2 mins away</p>
+                    <button class="ios-btn" style="margin-top: 10px;" onclick="acceptRide()">Accept Ride</button>
+                </div>
+            `;
+                        }, 2000);
+                    }
+
+                    function acceptRide() {
+                        alert("Ride Accepted! Calculating optimal route...");
+
+                        // Calculate route from "Current Location" (Demo Coords) to "Library"
+                        if (map) {
+                            if (routingControl) {
+                                map.removeControl(routingControl);
+                            }
+
+                            routingControl = L.Routing.control({
+                                waypoints: [
+                                    L.latLng(30.51, -90.51), // Driver
+                                    L.latLng(30.52, -90.52)  // Pickup
+                                ],
+                                routeWhileDragging: false,
+                                showAlternatives: false,
+                                fitSelectedRoutes: true,
+                                show: false // Hide turn-by-turn text for cleaner UI
+                            }).addTo(map);
+
+                            document.getElementById('requestsList').innerHTML = `
+                <div class="ios-card" style="border-left: 5px solid var(--ios-green);">
+                    <h3>Navigating to Pickup</h3>
+                    <p>Follow the blue line on the map.</p>
+                    <button class="ios-btn secondary" onclick="completeRide()">Complete Ride</button>
+                </div>
+            `;
+                        }
+                    }
+
+                    function completeRide() {
+                        alert("Ride Completed! Fare collected.");
+                        document.getElementById('requestsList').innerHTML = '<p style="text-align: center; color: var(--ios-gray);">Searching for new requests...</p>';
+                        if (routingControl) {
+                            map.removeControl(routingControl);
+                        }
+                        startSimulatingRequests();
+                    }
+                </script>
+                {% endblock %}

@@ -1,0 +1,443 @@
+{% extends "base.html" %}
+
+{% block title %}Delivery Dashboard - TastyCorner{% endblock %}
+
+{% block content %}
+<div class="delivery-dashboard-container">
+    <div class="delivery-header">
+        <div>
+            <h1>🚚 Delivery Dashboard</h1>
+            <p class="delivery-subtitle">Optimize your delivery route and track your deliveries</p>
+        </div>
+        <div class="delivery-header-actions">
+            <button class="btn btn-secondary" id="refreshOrdersBtn">
+                <span class="material-symbols-outlined">refresh</span>
+                Refresh Orders
+            </button>
+            <button class="btn btn-primary" id="startDeliveryBtn" style="display: none;">
+                <span class="material-symbols-outlined">play_arrow</span>
+                Start Delivery
+            </button>
+        </div>
+    </div>
+
+    <div class="delivery-layout">
+        <!-- Sidebar -->
+        <div class="delivery-sidebar">
+            <!-- Active Delivery Info -->
+            <div class="delivery-section" id="activeDeliverySection" style="display: none;">
+                <h3 class="delivery-section-title">
+                    <span class="material-symbols-outlined">local_shipping</span>
+                    Active Delivery Route
+                </h3>
+                <div id="activeDeliveryInfo" class="active-delivery-info">
+                    <div class="route-optimization-badge">
+                        <span class="material-symbols-outlined">route</span>
+                        Route Optimized
+                    </div>
+                </div>
+                <div class="delivery-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Stops Remaining</span>
+                        <span class="stat-value" id="stopsRemaining">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Total Distance</span>
+                        <span class="stat-value" id="totalDistance">0 km</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Est. Time</span>
+                        <span class="stat-value" id="estimatedTime">0 min</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Optimization Method</span>
+                        <span class="stat-value" id="optimizationMethod">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Start Location -->
+            <div class="delivery-section">
+                <h3 class="delivery-section-title">
+                    <span class="material-symbols-outlined">location_on</span>
+                    Start Location
+                </h3>
+                <div class="delivery-input-group">
+                    <input type="text" id="startAddress" class="delivery-input" placeholder="Enter start address">
+                    <button class="btn btn-sm btn-secondary" id="useCurrentLocationBtn">
+                        <span class="material-symbols-outlined">my_location</span>
+                        Current
+                    </button>
+                </div>
+                <div id="startLocationInfo" class="delivery-info"></div>
+            </div>
+
+            <!-- Delivery Stops -->
+            <div class="delivery-section">
+                <div class="delivery-section-header">
+                    <h3 class="delivery-section-title">
+                        <span class="material-symbols-outlined">list</span>
+                        Delivery Stops
+                        <span class="badge" id="stopsCount">0</span>
+                    </h3>
+                </div>
+                <div id="stopsList" class="stops-list"></div>
+            </div>
+
+            <!-- Available Orders -->
+            <div class="delivery-section">
+                <h3 class="delivery-section-title">
+                    <span class="material-symbols-outlined">assignment</span>
+                    Available Orders
+                </h3>
+                <div id="ordersList" class="orders-list">
+                    {% for order in orders %}
+                    <div class="order-item" data-order-id="{{ order.order_id }}" data-address="{{ order.customer_address }}">
+                        <div class="order-item-header">
+                            <span class="order-id">Order #{{ order.order_id }}</span>
+                            <span class="order-status status-{{ order.status }}">{{ order.status }}</span>
+                        </div>
+                        <div class="order-item-body">
+                            <p><strong>{{ order.customer_name }}</strong></p>
+                            <p class="order-address">{{ order.customer_address or 'No address available' }}</p>
+                            <p class="order-total">Total: ${{ "%.2f"|format(order.total|float) }}</p>
+                        </div>
+                        <button class="btn btn-sm btn-primary add-order-btn" 
+                                data-order-id="{{ order.order_id }}"
+                                data-address="{{ order.customer_address }}"
+                                data-name="{{ order.customer_name }}"
+                                {% if not order.customer_address %}disabled title="No address available"{% endif %}>
+                            Add to Route
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="delivery-map-container">
+            <div id="deliveryMap" class="delivery-map"></div>
+            <div class="delivery-map-controls">
+                <button class="btn btn-sm btn-secondary" id="optimizeRouteBtn" style="display: none;">
+                    <span class="material-symbols-outlined">route</span>
+                    Optimize Route
+                </button>
+                <button class="btn btn-sm btn-secondary" id="clearRouteBtn" style="display: none;">
+                    <span class="material-symbols-outlined">clear</span>
+                    Clear Route
+                </button>
+                <button class="btn btn-sm btn-primary" id="toggleTrackingBtn" style="display: none;">
+                    <span class="material-symbols-outlined">location_on</span>
+                    Start Tracking
+                </button>
+            </div>
+            
+            <!-- Next Stop Banner -->
+            <div class="next-stop-banner" id="nextStopBanner" style="display: none;">
+                <div class="next-stop-content">
+                    <div class="next-stop-icon">📍</div>
+                    <div class="next-stop-info">
+                        <div class="next-stop-label">Next Stop</div>
+                        <div class="next-stop-address" id="nextStopAddress"></div>
+                        <div class="next-stop-distance" id="nextStopDistance"></div>
+                    </div>
+                    <button class="btn btn-sm btn-primary" id="markDeliveredBtn">
+                        Mark Delivered
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Instructions -->
+            <div class="navigation-instructions" id="navigationInstructions" style="display: none;">
+                <div class="nav-instruction-content">
+                    <div class="nav-icon" id="navIcon">→</div>
+                    <div class="nav-text">
+                        <div class="nav-instruction" id="navInstruction">Continue straight</div>
+                        <div class="nav-distance" id="navDistance">0.5 km</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+.delivery-dashboard-container {
+    padding: 2rem;
+    max-width: 100%;
+    height: calc(100vh - 80px);
+    display: flex;
+    flex-direction: column;
+    background: #f5f5f5;
+}
+
+.delivery-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid rgba(30, 58, 138, 0.1);
+}
+
+.delivery-header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #FF8C00 0%, #FF6B35 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin: 0;
+}
+
+.delivery-subtitle {
+    color: #64748b;
+    margin: 0.5rem 0 0 0;
+    font-size: 0.9rem;
+}
+
+.delivery-header-actions {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.delivery-layout {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 1.5rem;
+    flex: 1;
+    min-height: 0;
+}
+
+.delivery-sidebar {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    overflow-y: auto;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.delivery-section {
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(30, 58, 138, 0.1);
+}
+
+.delivery-section:last-child {
+    border-bottom: none;
+}
+
+.delivery-section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #1e3a8a;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.delivery-input-group {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.delivery-input {
+    flex: 1;
+    padding: 0.75rem;
+    border: 1px solid rgba(30, 58, 138, 0.2);
+    border-radius: 8px;
+    font-size: 0.9rem;
+}
+
+.delivery-input:focus {
+    outline: none;
+    border-color: #FF8C00;
+    box-shadow: 0 0 0 3px rgba(255, 140, 0, 0.1);
+}
+
+.delivery-info {
+    font-size: 0.85rem;
+    color: #64748b;
+    padding: 0.5rem;
+    background: rgba(30, 58, 138, 0.05);
+    border-radius: 6px;
+}
+
+.active-delivery-info {
+    background: linear-gradient(135deg, rgba(255, 140, 0, 0.1) 0%, rgba(255, 107, 53, 0.1) 100%);
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    border-left: 4px solid #FF8C00;
+}
+
+.route-optimization-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #1e3a8a;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.delivery-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem;
+    background: rgba(30, 58, 138, 0.05);
+    border-radius: 6px;
+}
+
+.stat-label {
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.stat-value {
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.delivery-map-container {
+    position: relative;
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.delivery-map {
+    width: 100%;
+    height: 100%;
+}
+
+.delivery-map-controls {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.next-stop-banner {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    right: 1rem;
+    background: white;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    border-left: 4px solid #FF8C00;
+}
+
+.next-stop-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.next-stop-icon {
+    font-size: 2rem;
+}
+
+.next-stop-info {
+    flex: 1;
+}
+
+.next-stop-label {
+    font-size: 0.75rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.next-stop-address {
+    font-weight: 600;
+    color: #1e3a8a;
+    margin: 0.25rem 0;
+}
+
+.next-stop-distance {
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.navigation-instructions {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    min-width: 300px;
+    border-top: 4px solid #FF8C00;
+}
+
+.nav-instruction-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.nav-icon {
+    font-size: 2.5rem;
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 140, 0, 0.1);
+    border-radius: 50%;
+}
+
+.nav-text {
+    flex: 1;
+}
+
+.nav-instruction {
+    font-weight: 600;
+    color: #1e3a8a;
+    font-size: 1.1rem;
+}
+
+.nav-distance {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-top: 0.25rem;
+}
+
+@media (max-width: 1024px) {
+    .delivery-layout {
+        grid-template-columns: 1fr;
+    }
+    
+    .delivery-sidebar {
+        max-height: 400px;
+    }
+}
+</style>
+
+<script src="{{ url_for('static', filename='js/delivery_dashboard.js') }}"></script>
+{% endblock %}
+

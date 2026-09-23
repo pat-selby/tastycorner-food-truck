@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block title %}Modify Order - TastyCorner{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="modify-order-header">
+        <h1>✏️ Modify Order #{{ order.order_id }}</h1>
+        <p class="modify-subtitle">You have <span id="time-remaining">30</span> minutes to modify your order</p>
+    </div>
+
+    <div class="modify-order-container">
+        <div class="modify-order-info">
+            <div class="info-card">
+                <h3>Order Details</h3>
+                <p><strong>Placed:</strong> {{ order.created_at }}</p>
+                <p><strong>Status:</strong> <span class="status-{{ order.status }}">{{ order.status|title }}</span></p>
+                <p><strong>Total:</strong> ${{ "%.2f"|format(order.total|float) }}</p>
+            </div>
+        </div>
+
+        <form method="POST" action="/api/order/modify/{{ order.order_id }}" class="modify-order-form">
+            <div class="form-section">
+                <h3>📦 Order Items</h3>
+                <div class="order-items-list">
+                    {% for item in order['items'] %}
+                    <div class="modify-item">
+                        <div class="item-info">
+                            <strong>{{ item.name }}</strong>
+                            <span class="item-price">${{ "%.2f"|format(item.price) }} each</span>
+                        </div>
+                        <div class="item-controls">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="decreaseQuantity({{ loop.index0 }})">-</button>
+                            <input type="number" name="item_quantity_{{ loop.index0 }}" value="{{ item.quantity }}" min="0" class="quantity-input" data-item-index="{{ loop.index0 }}">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="increaseQuantity({{ loop.index0 }})">+</button>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="removeItem({{ loop.index0 }})">Remove</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>📍 Delivery Address</h3>
+                <div class="address-selector">
+                    <label class="address-option">
+                        <input type="radio" name="delivery_address_type" value="default" checked>
+                        <div class="address-card">
+                            <div class="address-card-header">
+                                <span class="material-symbols-outlined">home</span>
+                                <strong>Use Default Address</strong>
+                            </div>
+                            <div class="address-card-body">
+                                {{ user_address or 'No default address set' }}
+                            </div>
+                        </div>
+                    </label>
+                    
+                    <label class="address-option">
+                        <input type="radio" name="delivery_address_type" value="new">
+                        <div class="address-card">
+                            <div class="address-card-header">
+                                <span class="material-symbols-outlined">add_location</span>
+                                <strong>Change Delivery Address</strong>
+                            </div>
+                            <div class="address-card-body">
+                                <textarea name="new_delivery_address" rows="3" placeholder="Enter new delivery address" class="address-input" disabled></textarea>
+                            </div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <a href="{{ url_for('orders') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Update time remaining
+async function updateTimeRemaining() {
+    try {
+        const response = await fetch('/api/order/can-modify/{{ order.order_id }}');
+        const data = await response.json();
+        if (data.remaining_minutes !== undefined) {
+            document.getElementById('time-remaining').textContent = Math.max(0, data.remaining_minutes);
+        }
+    } catch (error) {
+        console.error('Error updating time:', error);
+    }
+}
+
+setInterval(updateTimeRemaining, 60000); // Update every minute
+updateTimeRemaining();
+
+// Address selector
+document.querySelectorAll('input[name="delivery_address_type"]').forEach(input => {
+    input.addEventListener('change', function() {
+        const textarea = document.querySelector('textarea[name="new_delivery_address"]');
+        if (this.value === 'new') {
+            textarea.disabled = false;
+            textarea.required = true;
+        } else {
+            textarea.disabled = true;
+            textarea.required = false;
+        }
+    });
+});
+
+// Quantity controls
+function increaseQuantity(index) {
+    const input = document.querySelector(`input[data-item-index="${index}"]`);
+    input.value = parseInt(input.value) + 1;
+}
+
+function decreaseQuantity(index) {
+    const input = document.querySelector(`input[data-item-index="${index}"]`);
+    if (parseInt(input.value) > 0) {
+        input.value = parseInt(input.value) - 1;
+    }
+}
+
+function removeItem(index) {
+    const item = document.querySelector(`.modify-item:nth-child(${index + 1})`);
+    if (confirm('Remove this item from your order?')) {
+        item.remove();
+    }
+}
+
+// Form submission
+document.querySelector('.modify-order-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = {};
+    for (const [key, value] of formData.entries()) {
+        data[key] = value;
+    }
+    
+    try {
+        const response = await fetch(this.action, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        if (response.ok) {
+            alert('Order modified successfully!');
+            window.location.href = '/orders';
+        } else {
+            const error = await response.json();
+            alert(error.error || 'Failed to modify order');
+        }
+    } catch (error) {
+        console.error('Error modifying order:', error);
+        alert('Failed to modify order');
+    }
+});
+</script>
+
+<style>
+.modify-order-header {
+    text-align: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid rgba(30, 58, 138, 0.1);
+}
+
+.modify-order-header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #FF8C00 0%, #FF6B35 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem;
+}
+
+.modify-subtitle {
+    color: #64748b;
+    font-size: 1rem;
+}
+
+.modify-order-container {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.modify-order-info {
+    margin-bottom: 2rem;
+}
+
+.info-card {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.modify-order-form {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.form-section {
+    margin-bottom: 2rem;
+}
+
+.form-section h3 {
+    color: #1e3a8a;
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+}
+
+.modify-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    border: 1px solid rgba(30, 58, 138, 0.1);
+    border-radius: 8px;
+    margin-bottom: 0.75rem;
+}
+
+.item-info {
+    flex: 1;
+}
+
+.item-price {
+    color: #64748b;
+    font-size: 0.9rem;
+    margin-left: 0.5rem;
+}
+
+.item-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.quantity-input {
+    width: 60px;
+    text-align: center;
+    padding: 0.5rem;
+    border: 1px solid rgba(30, 58, 138, 0.2);
+    border-radius: 6px;
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(30, 58, 138, 0.1);
+}
+</style>
+{% endblock %}
+

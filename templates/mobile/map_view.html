@@ -1,0 +1,118 @@
+{% extends "mobile/base_mobile.html" %}
+
+{% block content %}
+<div style="position: relative; height: 100%; width: 100%;">
+
+    <!-- Floating Search -->
+    <div class="floating-search">
+        <i class="fas fa-search" style="color: var(--ios-gray); margin-right: 10px;"></i>
+        <input type="text" list="campus-locations" placeholder="Where to? (e.g. Library)"
+            style="border: none; outline: none; font-size: 17px; width: 100%;">
+        <datalist id="campus-locations">
+            <option value="Library">
+            <option value="Student Union">
+            <option value="Stadium">
+            <option value="Dorm A">
+            <option value="Dorm B">
+            <option value="Cafeteria">
+            <option value="Science Building">
+            <option value="Arts Center">
+        </datalist>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Bottom Sheet (Ride Request) -->
+    <div class="bottom-sheet" id="rideSheet" style="display: none;">
+        <h3 style="margin-top: 0;">Request a Ride</h3>
+        <div class="ios-input" style="display: flex; justify-content: space-between;">
+            <span>Fare Offer</span>
+            <span style="font-weight: bold; color: var(--ios-green);">$<span id="fareValue">5.00</span></span>
+        </div>
+        <input type="range" min="3" max="20" value="5" step="0.5" style="width: 100%; margin-bottom: 20px;"
+            oninput="document.getElementById('fareValue').innerText = this.value">
+
+        <button class="ios-btn" onclick="requestRide()">Confirm Request</button>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Initialize Map (Centered on a generic campus location or user location)
+    var map = L.map('map').setView([30.5, -90.5], 15); // Example coords (adjust to real campus)
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Icons
+    var busIcon = L.icon({
+        iconUrl: 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+    });
+
+    var carIcon = L.icon({
+        iconUrl: 'https://cdn-icons-png.flaticon.com/512/741/741407.png',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+    });
+
+    var markers = {};
+
+    // Poll for vehicles
+    function updateVehicles() {
+        fetch('/api/transport/vehicles')
+            .then(response => response.json())
+            .then(vehicles => {
+                vehicles.forEach(v => {
+                    var icon = v.type === 'shuttle' ? busIcon : carIcon;
+
+                    if (markers[v.id]) {
+                        // Update position
+                        markers[v.id].setLatLng([v.current_lat, v.current_lng]);
+                    } else {
+                        // Create new marker
+                        var m = L.marker([v.current_lat, v.current_lng], { icon: icon })
+                            .bindPopup(`
+                                <div style="text-align: center; min-width: 150px;">
+                                    <img src="${v.profile_pic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" style="width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--ios-gold); margin-bottom: 5px;">
+                                    <h3 style="margin: 0; color: black;">${v.driver_name}</h3>
+                                    <div style="color: #FFD700; margin: 2px 0;">★ ${v.rating ? v.rating.toFixed(1) : '5.0'} <span style="color: #888; font-size: 12px;">(${v.total_rides || 0} rides)</span></div>
+                                    <p style="margin: 5px 0; color: #666;">${v.color || ''} ${v.model}</p>
+                                    <button onclick="saveDriver(${v.id})" style="background: black; color: var(--ios-gold); border: none; padding: 5px 10px; border-radius: 15px; cursor: pointer; font-size: 12px;">
+                                        <i class="fas fa-heart"></i> Save Driver
+                                    </button>
+                                </div>
+                            `)
+                            .addTo(map);
+                        markers[v.id] = m;
+                    }
+                });
+            });
+    }
+
+    setInterval(updateVehicles, 3000); // Update every 3 seconds
+    updateVehicles(); // Initial call
+
+    // Demo: Show ride sheet on map click
+    map.on('click', function (e) {
+        document.getElementById('rideSheet').style.display = 'block';
+    });
+
+    function requestRide() {
+        alert('Searching for nearby drivers...');
+        document.getElementById('rideSheet').style.display = 'none';
+        // Call API to request ride here
+    }
+
+    function saveDriver(id) {
+        alert("Driver Saved to Favorites!");
+    }
+</script>
+{% endblock %}

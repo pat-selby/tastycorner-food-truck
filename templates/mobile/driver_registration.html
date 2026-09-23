@@ -1,0 +1,59 @@
+{% extends "mobile/base_mobile.html" %}
+
+{% block content %}
+<div class="ios-header">
+    <h1 class="ios-title">Driver Setup</h1>
+</div>
+
+<div class="ios-content">
+    <div class="ios-card">
+        <p style="color: var(--ios-gray); margin-bottom: 20px;">
+            Register your vehicle to start earning or driving the campus shuttle.
+        </p>
+
+        <form method="POST">
+            <label style="font-weight: 600; margin-left: 5px;">Full Name</label>
+            <input type="text" name="name" class="ios-input" placeholder="John Doe" required>
+
+            <label style="font-weight: 600; margin-left: 5px;">Vehicle Type</label>
+            <select name="type" class="ios-input" style="height: 50px;">
+                <option value="student">Student Driver</option>
+                <option value="staff">Staff Driver</option>
+                {% extends "mobile/base_mobile.html" %}
+
+                {% block content %}
+                <div class="ios-header">
+                    <h1 class="ios-title">Driver Setup</h1>
+                </div>
+
+                <div class="ios-content">
+                    <div class="ios-card">
+                        <p style="color: var(--ios-gray); margin-bottom: 20px;">
+                            Register your vehicle to start earning or driving the campus shuttle.
+                        </p>
+
+                        <form method="POST">
+                            <label style="font-weight: 600; margin-left: 5px;">Full Name</label>
+                            <input type="text" name="name" class="ios-input" placeholder="John Doe" required>
+
+                            <label style="font-weight: 600; margin-left: 5px;">Vehicle Type</label>
+                            <select name="type" class="ios-input" style="height: 50px;">
+                                <option value="student">Student Driver</option>
+                                <option value="staff">Staff Driver</option>
+                                <option value="shuttle">Campus Shuttle</option>
+                            </select>
+
+                            <label style="font-weight: 600; margin-left: 5px;">License Plate</label>
+                            <input type="text" name="plate" class="ios-input" placeholder="ABC-1234" required>
+
+                            <label style="font-weight: 600; margin-left: 5px;">Car Model</label>
+                            <input type="text" name="model" class="ios-input" placeholder="Toyota Camry" required>
+
+                            <label style="font-weight: 600; margin-left: 5px;">Vehicle Color</label>
+                            <input type="text" name="color" class="ios-input" placeholder="Silver" required>
+
+                            <button type="submit" class="ios-btn" style="margin-top: 20px;">Register Vehicle</button>
+                        </form>
+                    </div>
+                </div>
+                {% endblock %}

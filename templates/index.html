@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Home - TastyCorner{% endblock %}
+
+{% block content %}
+<!-- Hero Section with Animation -->
+<div class="hero">
+    <div class="hero-background">
+        <div class="hero-pattern"></div>
+    </div>
+    <div class="hero-content">
+        <div class="hero-badge"><i class="fa-solid fa-award"></i> Award-Winning Cuisine</div>
+        <h1 class="hero-title">
+            <span class="hero-title-line">Welcome to</span>
+            <span class="hero-title-main">TastyCorner</span>
+        </h1>
+        <p class="hero-subtitle">Where Every Bite Tells a Story! We're passionate about bringing you incredible flavors
+            that make every meal memorable. From our kitchen to your table, crafted with love and the finest
+            ingredients.</p>
+        <div class="hero-stats">
+            <div class="stat-item">
+                <div class="stat-number">500+</div>
+                <div class="stat-label">Happy Customers</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">4.8<i class="fa-solid fa-star"
+                        style="font-size: 0.8em; color: var(--color-accent);"></i></div>
+                <div class="stat-label">Average Rating</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">30min</div>
+                <div class="stat-label">Avg Delivery</div>
+            </div>
+        </div>
+        <div class="hero-buttons">
+            {% if session.user_id %}
+            <a href="{{ url_for('menu') }}" class="btn btn-primary btn-large btn-animate">Order Now <i
+                    class="fa-solid fa-utensils"></i></a>
+            <a href="{{ url_for('cart') }}" class="btn btn-secondary btn-large">View Cart</a>
+            {% else %}
+            <a href="{{ url_for('signup') }}" class="btn btn-primary btn-large btn-animate">Get Started Free</a>
+            <a href="{{ url_for('menu') }}" class="btn btn-secondary btn-large">Browse Menu</a>
+            {% endif %}
+            <a href="{{ url_for('employee_login') }}" class="btn btn-outline btn-large"
+                style="border: 2px solid rgba(255,255,255,0.3); color: white;">
+                <i class="fa-solid fa-user-chef"></i> Employee Portal
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Special Offer Banner -->
+<div class="special-offer">
+    <div class="container">
+        <span class="offer-icon"><i class="fa-solid fa-gift"></i></span>
+        <div class="offer-text">
+            <strong>First time ordering?</strong>
+            <span>Use code <code class="promo-code">WELCOME20</code> for 20% off your first order!</span>
+        </div>
+        <button class="btn-close-offer" onclick="this.parentElement.parentElement.style.display='none'">&times;</button>
+    </div>
+</div>
+
+<!-- Features Section -->
+<section class="features">
+    <div class="container">
+        <h2 class="section-title text-center">Why Choose TastyCorner?</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-burger"></i></div>
+                <h3>Fresh Ingredients</h3>
+                <p>We source only the finest, freshest ingredients from local farmers and trusted suppliers.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-truck-fast"></i></div>
+                <h3>Fast Delivery</h3>
+                <p>Hot and fresh food delivered to your doorstep in under 30 minutes, guaranteed.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-credit-card"></i></div>
+                <h3>Easy Payment</h3>
+                <p>Secure and convenient payment options including credit cards, Apple Pay, and more.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-leaf"></i></div>
+                <h3>Healthy Options</h3>
+                <p>Delicious and nutritious meals tailored to your dietary preferences and needs.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-star"></i></div>
+                <h3>Top Rated</h3>
+                <p>Voted #1 restaurant in the city by our loyal customers for 3 years in a row.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Menu Section -->
+<section class="featured-menu">
+    <div class="container">
+        <h2 class="section-title text-center">Customer Favorites</h2>
+        <div class="featured-grid">
+            <div class="featured-item">
+                <div class="featured-image"><i class="fa-solid fa-burger"
+                        style="font-size: 4rem; color: var(--color-primary);"></i></div>
+                <h3>Classic Burger</h3>
+                <p>Juicy beef patty with fresh lettuce, tomato, and our secret sauce.</p>
+                <span class="price">$12.99</span>
+            </div>
+            <div class="featured-item">
+                <div class="featured-image"><i class="fa-solid fa-pizza-slice"
+                        style="font-size: 4rem; color: var(--color-primary);"></i></div>
+                <h3>Pepperoni Pizza</h3>
+                <p>Crispy crust topped with zesty tomato sauce, mozzarella, and pepperoni.</p>
+                <span class="price">$15.99</span>
+            </div>
+            <div class="featured-item">
+                <div class="featured-image"><i class="fa-solid fa-drumstick-bite"
+                        style="font-size: 4rem; color: var(--color-primary);"></i></div>
+                <h3>Fried Chicken</h3>
+                <p>Golden, crispy fried chicken served with a side of coleslaw.</p>
+                <span class="price">$14.99</span>
+            </div>
+            <div class="featured-item">
+                <div class="featured-image"><i class="fa-solid fa-cake-candles"
+                        style="font-size: 4rem; color: var(--color-primary);"></i></div>
+                <h3>Chocolate Cake</h3>
+                <p>Rich, moist chocolate cake topped with creamy ganache.</p>
+                <span class="price">$7.99</span>
+            </div>
+        </div>
+        <div class="text-center mt-4">
+            <a href="{{ url_for('menu') }}" class="btn btn-primary btn-large">View Full Menu</a>
+        </div>
+    </div>
+</section>
+
+<!-- Trusted By Section -->
+<section class="trusted-by">
+    <div class="container">
+        <p class="trusted-label">Trusted by employees at</p>
+        <div class="logos-grid">
+            <div class="logo-placeholder"><i class="fa-solid fa-building"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-briefcase"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-hospital"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-graduation-cap"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-bolt"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-landmark"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-building-columns"></i></div>
+            <div class="logo-placeholder"><i class="fa-solid fa-car"></i></div>
+        </div>
+    </div>
+</section>
+
+<!-- Testimonials Section -->
+<section class="testimonials-section">
+    <div class="container">
+        <h2 class="section-title text-center">What Our Customers Say</h2>
+        <div class="testimonials">
+            <div class="testimonial-card">
+                <div class="testimonial-stars">
+                    <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                </div>
+                <p class="testimonial-text">"Absolutely amazing food! The burger was cooked to perfection and the
+                    delivery was super fast. Will definitely order again!"</p>
+                <div class="testimonial-author">
+                    <div class="author-avatar"><i class="fa-solid fa-user"></i></div>
+                    <div class="author-info">
+                        <div class="author-name">Sarah Johnson</div>
+                        <div class="author-location">New Orleans, LA</div>
+                    </div>
+                </div>
+            </div>
+            <div class="testimonial-card">
+                <div class="testimonial-stars">
+                    <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                </div>
+                <p class="testimonial-text">"Best pizza in town! The allergy accommodations were perfect, and the staff
+                    really cares about their customers. Highly recommend!"</p>
+                <div class="testimonial-author">
+                    <div class="author-avatar"><i class="fa-solid fa-user"></i></div>
+                    <div class="author-info">
+                        <div class="author-name">Mike Davis</div>
+                        <div class="author-location">Baton Rouge, LA</div>
+                    </div>
+                </div>
+            </div>
+            <div class="testimonial-card">
+                <div class="testimonial-stars">
+                    <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                </div>
+                <p class="testimonial-text">"Incredible service and delicious food. The ordering process was so easy,
+                    and my meal arrived hot and fresh. 5 stars!"</p>
+                <div class="testimonial-author">
+                    <div class="author-avatar"><i class="fa-solid fa-user"></i></div>
+                    <div class="author-info">
+                        <div class="author-name">Emily Chen</div>
+                        <div class="author-location">Lafayette, LA</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA Section -->
+<section class="cta-section">
+    <div class="cta-content">
+        <h2>Ready to Start Your TastyCorner Journey?</h2>
+        <p>Join our family of food lovers and discover why every bite here tells a story worth savoring!</p>
+        <div class="cta-buttons">
+            {% if session.user_id %}
+            <a href="{{ url_for('menu') }}" class="btn btn-primary btn-large">Order Now <i
+                    class="fa-solid fa-utensils"></i></a>
+            {% else %}
+            <a href="{{ url_for('signup') }}" class="btn btn-primary btn-large">Create Free Account</a>
+            <a href="{{ url_for('menu') }}" class="btn btn-outline btn-large">Browse Menu</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

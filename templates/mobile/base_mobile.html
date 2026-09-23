@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{% block title %}Campus Transport{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ios_theme.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+
+<body>
+    <div class="ios-screen">
+        {% block content %}{% endblock %}
+
+        <!-- Bottom Tab Bar -->
+        <div class="tab-bar">
+            <a href="{{ url_for('transport.transport_home') }}"
+                class="tab-item {% if request.endpoint == 'transport.transport_home' %}active{% endif %}">
+                <i class="fas fa-map-marked-alt tab-icon"></i>
+                <span>Explore</span>
+            </a>
+            <a href="{{ url_for('transport.driver_dashboard') }}"
+                class="tab-item {% if 'drive' in request.endpoint %}active{% endif %}">
+                <i class="fas fa-car tab-icon"></i>
+                <span>Drive</span>
+            </a>
+            <a href="#" class="tab-item">
+                <i class="fas fa-user tab-icon"></i>
+                <span>Profile</span>
+            </a>
+        </div>
+    </div>
+
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

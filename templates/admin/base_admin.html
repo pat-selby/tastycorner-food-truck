@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin - GSU Rides{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='modern.css') }}">
+    <style>
+        /* Admin Theme Overrides */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .admin-navbar {
+            background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+            border-bottom: 2px solid #FFD700;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .admin-brand-text {
+            color: #FFD700 !important;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .admin-nav-link {
+            color: rgba(255, 255, 255, 0.8) !important;
+            transition: all 0.3s ease;
+        }
+
+        .admin-nav-link:hover {
+            color: #FFD700 !important;
+            transform: translateY(-2px);
+        }
+
+        .admin-nav-link-outline {
+            border: 1px solid #FFD700 !important;
+            color: #FFD700 !important;
+            border-radius: 8px;
+            padding: 8px 16px !important;
+        }
+    </style>
+</head>
+
+<body class="admin-body">
+    <nav class="admin-navbar">
+        <div class="admin-navbar-inner">
+            <a href="{{ url_for('admin') }}" class="admin-brand">
+                <div
+                    style="width: 35px; height: 35px; background: #FFD700; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                    <i class="fas fa-paw" style="color: black; font-size: 18px;"></i>
+                </div>
+                <span class="admin-brand-text">GSU Rides Admin</span>
+            </a>
+            <div class="admin-nav-links">
+                <a href="{{ url_for('transport.admin_dashboard') }}" class="admin-nav-link">
+                    <i class="fas fa-map-marked-alt"></i> Transport
+                </a>
+                <a href="{{ url_for('admin') }}" class="admin-nav-link">
+                    <i class="fas fa-chart-line"></i> Dashboard
+                </a>
+                {% if session.get('is_admin') %}
+                <a href="{{ url_for('admin_logout') }}" class="admin-nav-link admin-nav-link-outline">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <div class="flash-messages">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <main class="admin-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+
+</html>

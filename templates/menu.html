@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}Menu - TastyCorner{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="menu-header text-center" style="margin: var(--spacing-2xl) 0;">
+        <h1 class="animate-fadeIn">Our Menu</h1>
+        <p class="animate-fadeIn" style="animation-delay: 0.1s;">Delicious American cuisine, made fresh daily</p>
+    </div>
+
+    <!-- Search and Filter Section -->
+    <div class="menu-controls animate-fadeIn" style="animation-delay: 0.2s;">
+        <div class="menu-search">
+            <form method="GET" action="{{ url_for('menu') }}" class="search-form">
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" name="search" placeholder="Search menu items..." value="{{ search_query }}"
+                        class="search-input">
+                </div>
+                {% if category_filter %}
+                <input type="hidden" name="category" value="{{ category_filter }}">
+                {% endif %}
+                <button type="submit" class="btn btn-primary">Search</button>
+                {% if search_query %}
+                <a href="{{ url_for('menu', category=category_filter) if category_filter else url_for('menu') }}"
+                    class="btn btn-outline btn-sm"><i class="fa-solid fa-xmark"></i></a>
+                {% endif %}
+            </form>
+        </div>
+        <div class="category-filters">
+            <a href="{{ url_for('menu', search=search_query) if search_query else url_for('menu') }}"
+                class="filter-btn {{ 'active' if not category_filter else '' }}">
+                All
+            </a>
+            {% for cat in all_categories %}
+            <a href="{{ url_for('menu', category=cat, search=search_query) if search_query else url_for('menu', category=cat) }}"
+                class="filter-btn {{ 'active' if category_filter == cat else '' }}">
+                {{ cat }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if search_query and not categories %}
+    <div class="no-results text-center animate-fadeIn">
+        <div style="font-size: 3rem; color: var(--color-medium); margin-bottom: var(--spacing-md);"><i
+                class="fa-solid fa-magnifying-glass-minus"></i></div>
+        <p>No items found for "{{ search_query }}"</p>
+        <a href="{{ url_for('menu') }}" class="btn btn-primary">View All Menu Items</a>
+    </div>
+    {% elif not categories %}
+    <div class="no-results text-center animate-fadeIn">
+        <div style="font-size: 3rem; color: var(--color-medium); margin-bottom: var(--spacing-md);"><i
+                class="fa-solid fa-folder-open"></i></div>
+        <p>No items in this category</p>
+    </div>
+    {% endif %}
+
+    {% for category, items in categories.items() %}
+    <div class="menu-section animate-fadeIn" style="animation-delay: 0.3s;">
+        <h2 class="category-title">{{ category }}</h2>
+        <div class="menu-grid">
+            {% for item in items %}
+            <div class="menu-item-card">
+                <div class="menu-item-image">
+                    {% if item.image %}
+                    <img src="{{ url_for('static', filename='images/' + item.image) }}" alt="{{ item.name }}"
+                        onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div class="image-placeholder" style="display:none;">
+                        <span><i class="fa-solid fa-utensils"></i></span>
+                        <p>Image Coming Soon</p>
+                    </div>
+                    {% else %}
+                    <div class="image-placeholder">
+                        <span><i class="fa-solid fa-utensils"></i></span>
+                        <p>Image Coming Soon</p>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="menu-item-content">
+                    <h3>{{ item.name }}</h3>
+                    <p class="menu-item-description">{{ item.description }}</p>
+                    <div class="menu-item-footer">
+                        <span class="menu-item-price">${{ "%.2f"|format(item.price) }}</span>
+                        <div class="menu-item-actions">
+                            <form method="POST" action="{{ url_for('wishlist') }}" class="wishlist-form">
+                                <input type="hidden" name="item_id" value="{{ item.item_id }}">
+                                <button type="submit" class="btn-wishlist" title="Add to Wishlist">
+                                    {% if item.item_id in wishlist_ids %}
+                                    <i class="fa-solid fa-heart" style="color: var(--color-error);"></i>
+                                    {% else %}
+                                    <i class="fa-regular fa-heart"></i>
+                                    {% endif %}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('cart') }}" class="add-to-cart-form">
+                                <input type="hidden" name="item_id" value="{{ item.item_id }}">
+                                <div class="form-row">
+                                    <input type="number" name="quantity" value="1" min="1" class="quantity-input">
+                                    <input type="text" name="allergies" placeholder="Allergies (opt)"
+                                        class="allergy-input">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm"><i
+                                        class="fa-solid fa-cart-plus"></i> Add</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+
+    {% if session.cart and session.cart|length > 0 %}
+    <div class="cart-fab">
+        <a href="{{ url_for('cart') }}" class="btn btn-primary btn-large"
+            style="border-radius: 50px; box-shadow: var(--shadow-xl);">
+            <i class="fa-solid fa-cart-shopping"></i> View Cart ({{ session.cart|length }})
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .search-wrapper {
+        position: relative;
+        flex-grow: 1;
+    }
+
+    .search-icon {
+        position: absolute;
+        left: 15px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--color-medium);
+    }
+
+    .search-input {
+        padding-left: 40px !important;
+    }
+
+    .menu-item-card {
+        background: var(--color-white);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        box-shadow: var(--shadow-md);
+        transition: all var(--transition-base);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    .menu-item-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .menu-item-image {
+        height: 200px;
+        background: var(--color-light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    .menu-item-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform var(--transition-slow);
+    }
+
+    .menu-item-card:hover .menu-item-image img {
+        transform: scale(1.05);
+    }
+
+    .image-placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        color: var(--color-medium);
+    }
+
+    .image-placeholder span {
+        font-size: 3rem;
+        margin-bottom: var(--spacing-sm);
+        opacity: 0.5;
+    }
+
+    .menu-item-content {
+        padding: var(--spacing-lg);
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .menu-item-description {
+        color: var(--color-medium);
+        font-size: var(--font-size-sm);
+        margin-bottom: var(--spacing-lg);
+        flex-grow: 1;
+    }
+
+    .menu-item-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-top: auto;
+    }
+
+    .menu-item-price {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-primary);
+    }
+
+    .menu-item-actions {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-sm);
+        align-items: flex-end;
+    }
+
+    .form-row {
+        display: flex;
+        gap: var(--spacing-xs);
+        margin-bottom: var(--spacing-xs);
+    }
+
+    .quantity-input {
+        width: 60px !important;
+        padding: 5px !important;
+    }
+
+    .allergy-input {
+        width: 120px !important;
+        padding: 5px !important;
+        font-size: 0.8rem !important;
+    }
+
+    .btn-wishlist {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 1.5rem;
+        color: var(--color-medium);
+        transition: transform var(--transition-fast);
+        margin-bottom: var(--spacing-xs);
+    }
+
+    .btn-wishlist:hover {
+        transform: scale(1.2);
+    }
+
+    .cart-fab {
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        z-index: var(--z-fixed);
+        animation: slideInRight 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+</style>
+{% endblock %}

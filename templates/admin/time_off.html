@@ -1,0 +1,113 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Time Off Management - Admin{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+    <div class="admin-content" style="max-width: 1400px; margin: 0 auto; padding: 30px;">
+        <header class="admin-page-header">
+            <div>
+                <h1>🏖️ Time Off Requests</h1>
+                <p class="admin-page-subtitle">Review and manage employee time off requests</p>
+            </div>
+            <div>
+                <a href="{{ url_for('admin') }}?section=employees" class="btn btn-secondary">← Back to Admin</a>
+            </div>
+        </header>
+
+        <!-- Filter Tabs -->
+        <div style="margin-bottom: 30px; display: flex; gap: 10px;">
+            <a href="{{ url_for('admin_time_off', status='pending') }}"
+                class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-secondary{% endif %}">
+                Pending
+            </a>
+            <a href="{{ url_for('admin_time_off', status='approved') }}"
+                class="btn {% if status_filter == 'approved' %}btn-primary{% else %}btn-secondary{% endif %}">
+                Approved
+            </a>
+            <a href="{{ url_for('admin_time_off', status='denied') }}"
+                class="btn {% if status_filter == 'denied' %}btn-primary{% else %}btn-secondary{% endif %}">
+                Denied
+            </a>
+            <a href="{{ url_for('admin_time_off', status='all') }}"
+                class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-secondary{% endif %}">
+                All
+            </a>
+        </div>
+
+        <!-- Time Off Requests List -->
+        <div class="admin-card">
+            <h2>Time Off Requests ({{ status_filter|title }})</h2>
+            {% if requests %}
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                        <th style="padding: 12px; text-align: left;">Employee</th>
+                        <th style="padding: 12px; text-align: left;">Request Date</th>
+                        <th style="padding: 12px; text-align: left;">Time Off Period</th>
+                        <th style="padding: 12px; text-align: left;">Days</th>
+                        <th style="padding: 12px; text-align: left;">Reason</th>
+                        <th style="padding: 12px; text-align: left;">Status</th>
+                        <th style="padding: 12px; text-align: left;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in requests %}
+                    {% set start_date = req.start_date %}
+                    {% set end_date = req.end_date %}
+                    <tr style="border-bottom: 1px solid #dee2e6;">
+                        <td style="padding: 12px;">
+                            <strong>{{ req.first_name }} {{ req.last_name }}</strong><br>
+                            <small style="color: #666;">{{ req.employee_id }}</small>
+                        </td>
+                        <td style="padding: 12px;">{{ req.request_date }}</td>
+                        <td style="padding: 12px;">
+                            {{ req.start_date }}<br>
+                            to {{ req.end_date }}
+                        </td>
+                        <td style="padding: 12px;">
+                            <!-- Calculate days -->
+                            {% set days = ((req.end_date|string).split('-') | map('int') | list) %}
+                            {% set start = ((req.start_date|string).split('-') | map('int') | list) %}
+                            <strong>{{ ((days[2] - start[2]) + 1) if days[1] == start[1] else '?' }} days</strong>
+                        </td>
+                        <td style="padding: 12px;">{{ req.reason or '-' }}</td>
+                        <td style="padding: 12px;">
+                            <span style="padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600;
+                                        {% if req.status == 'pending' %}background: #fff3cd; color: #856404;
+                                        {% elif req.status == 'approved' %}background: #d4edda; color: #155724;
+                                        {% elif req.status == 'denied' %}background: #f8d7da; color: #721c24;
+                                        {% endif %}">
+                                {{ req.status }}
+                            </span>
+                            {% if req.approved_by %}
+                            <br><small style="color: #666;">by {{ req.approved_by }}</small>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 12px;">
+                            {% if req.status == 'pending' %}
+                            <form method="POST" action="{{ url_for('admin_approve_time_off', request_id=req.id) }}"
+                                style="display: inline;">
+                                <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('admin_deny_time_off', request_id=req.id) }}"
+                                style="display: inline;">
+                                <button type="submit" class="btn btn-danger btn-sm">Deny</button>
+                            </form>
+                            {% else %}
+                            <span style="color: #999;">{{ req.status|title }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p style="text-align: center; padding: 40px; color: #999;">
+                No {{ status_filter }} time off requests found.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Order History - TastyCorner{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="orders-header">
+        <h1>📋 My Orders</h1>
+        <p>View and reorder your previous orders</p>
+    </div>
+
+{% if orders %}
+<div class="orders-list">
+    {% for order in orders %}
+    <div class="order-card">
+        <div class="order-card-header">
+            <div class="order-info">
+                <h3>Order #{{ order.order_id }}</h3>
+                <p class="order-date">📅 {{ order.created_at }}</p>
+                <span class="order-status status-{{ order.status }}">{{ order.status|title }}</span>
+            </div>
+            <div class="order-total">
+                <span class="total-label">Total</span>
+                <span class="total-value">${{ "%.2f"|format(order.total|float) }}</span>
+            </div>
+        </div>
+        
+        <div class="order-items-preview">
+            <p class="items-count">{{ order['items']|length }} item{{ 's' if order['items']|length != 1 else '' }}</p>
+            <div class="items-list">
+                {% for item in order['items'][:3] %}
+                <span class="item-badge">{{ item.name }} x{{ item.quantity }}</span>
+                {% endfor %}
+                {% if order['items']|length > 3 %}
+                <span class="item-badge">+{{ order['items']|length - 3 }} more</span>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if order['allergies'] %}
+        <div class="order-allergies">
+            <strong>⚠️ Allergies:</strong>
+            {% for allergy in order['allergies'] %}
+            <span class="allergy-badge">{{ allergy }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <div class="order-breakdown">
+            <div class="breakdown-row">
+                <span>Subtotal:</span>
+                <span>${{ "%.2f"|format(order.subtotal|float) }}</span>
+            </div>
+            <div class="breakdown-row">
+                <span>Tax:</span>
+                <span>${{ "%.2f"|format(order.tax|float) }}</span>
+            </div>
+            <div class="breakdown-row">
+                <span>Delivery:</span>
+                <span>${{ "%.2f"|format(order.delivery_fee|float) }}</span>
+            </div>
+            {% if order.tip|float > 0 %}
+            <div class="breakdown-row">
+                <span>Tip:</span>
+                <span>${{ "%.2f"|format(order.tip|float) }}</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="order-actions">
+            <a href="{{ url_for('order_confirmation', order_id=order.order_id) }}" class="btn btn-secondary btn-sm">View Details</a>
+            {% if order.status in ['pending', 'preparing'] %}
+            <button class="btn btn-primary btn-sm modify-order-btn" data-order-id="{{ order.order_id }}">✏️ Modify</button>
+            {% endif %}
+            {% if order.status in ['pending', 'preparing', 'out_for_delivery'] %}
+            <a href="{{ url_for('track_order', order_id=order.order_id) }}" class="btn btn-primary btn-sm">📍 Track</a>
+            {% endif %}
+            <a href="{{ url_for('reorder', order_id=order.order_id) }}" class="btn btn-secondary btn-sm">🔄 Reorder</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-orders">
+    <div class="empty-icon">📋</div>
+    <p>You haven't placed any orders yet</p>
+    <p class="empty-subtitle">Start ordering delicious food now!</p>
+    <a href="{{ url_for('menu') }}" class="btn btn-primary">Browse Menu</a>
+</div>
+{% endif %}
+</div>
+
+<script>
+// Request notification permission
+if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+}
+
+// Order modification
+document.querySelectorAll('.modify-order-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        const orderId = this.getAttribute('data-order-id');
+        
+        try {
+            const response = await fetch(`/api/order/can-modify/${orderId}`);
+            const data = await response.json();
+            
+            if (data.can_modify) {
+                window.location.href = `/modify-order/${orderId}`;
+            } else {
+                alert(data.reason + (data.remaining_minutes ? ` (${data.remaining_minutes} minutes remaining)` : ''));
+            }
+        } catch (error) {
+            console.error('Error checking order modification:', error);
+            alert('Failed to check if order can be modified');
+        }
+    });
+});
+
+// Check for order status updates and send notifications
+{% if orders %}
+const orderIds = [{% for order in orders %}{{ order.order_id }}{% if not loop.last %}, {% endif %}{% endfor %}];
+let lastStatuses = {};
+
+// Initialize last statuses
+orderIds.forEach(orderId => {
+    const order = {{ orders|tojson }};
+    const found = order.find(o => o.order_id == orderId);
+    if (found) {
+        lastStatuses[orderId] = found.status;
+    }
+});
+
+// Poll for status updates
+setInterval(async () => {
+    if (Notification.permission !== 'granted') return;
+    
+    for (const orderId of orderIds) {
+        try {
+            const response = await fetch(`/api/order/status/${orderId}`);
+            if (response.ok) {
+                const data = await response.json();
+                if (data.status && lastStatuses[orderId] && data.status !== lastStatuses[orderId]) {
+                    // Status changed - send notification
+                    new Notification('Order Status Updated', {
+                        body: `Order #${orderId} is now ${data.status}`,
+                        icon: '/static/images/fav.png',
+                        tag: `order-${orderId}`
+                    });
+                    lastStatuses[orderId] = data.status;
+                }
+            }
+        } catch (error) {
+            console.error('Error checking order status:', error);
+        }
+    }
+}, 10000); // Check every 10 seconds
+{% endif %}
+</script>
+{% endblock %}
+

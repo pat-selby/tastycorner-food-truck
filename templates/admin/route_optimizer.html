@@ -1,0 +1,954 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Route Optimizer - TastyCorner Admin{% endblock %}
+
+{% block content %}
+<div class="route-optimizer-container">
+    <div class="route-optimizer-header">
+        <div>
+            <h1>🚚 Route Optimizer</h1>
+            <p class="route-optimizer-subtitle">Optimize delivery routes for maximum efficiency</p>
+        </div>
+        <div class="route-optimizer-actions">
+            <button class="btn btn-secondary" id="loadOrdersBtn">
+                <span class="material-symbols-outlined">refresh</span>
+                Load Orders
+            </button>
+            <button class="btn btn-primary" id="optimizeBtn">
+                <span class="material-symbols-outlined">route</span>
+                Optimize Route
+            </button>
+        </div>
+    </div>
+
+    <div class="route-optimizer-layout">
+        <!-- Sidebar -->
+        <div class="route-optimizer-sidebar">
+            <!-- Start Location -->
+            <div class="route-section">
+                <h3 class="route-section-title">
+                    <span class="material-symbols-outlined">location_on</span>
+                    Start Location
+                </h3>
+                <div class="route-input-group">
+                    <input type="text" id="startAddress" class="route-input" placeholder="Enter start address or use current location">
+                    <button class="btn btn-sm btn-secondary" id="useCurrentLocationBtn">
+                        <span class="material-symbols-outlined">my_location</span>
+                        Use Current
+                    </button>
+                </div>
+                <div id="startLocationInfo" class="route-info"></div>
+            </div>
+
+            <!-- Stops List -->
+            <div class="route-section">
+                <div class="route-section-header">
+                    <h3 class="route-section-title">
+                        <span class="material-symbols-outlined">list</span>
+                        Delivery Stops
+                        <span class="badge" id="stopsCount">0</span>
+                    </h3>
+                    <button class="btn btn-sm btn-primary" id="addStopBtn">
+                        <span class="material-symbols-outlined">add</span>
+                        Add Stop
+                    </button>
+                </div>
+                <div id="stopsList" class="stops-list"></div>
+            </div>
+
+            <!-- Route Stats -->
+            <div class="route-section" id="routeStatsSection" style="display: none;">
+                <h3 class="route-section-title">
+                    <span class="material-symbols-outlined">analytics</span>
+                    Route Statistics
+                </h3>
+                <div id="routeStats" class="route-stats"></div>
+            </div>
+
+            <!-- Orders List (for loading) -->
+            <div class="route-section">
+                <h3 class="route-section-title">
+                    <span class="material-symbols-outlined">assignment</span>
+                    Available Orders
+                </h3>
+                <div id="ordersList" class="orders-list">
+                    {% for order in orders %}
+                    <div class="order-item" data-order-id="{{ order.order_id }}" data-address="{{ order.customer_address }}">
+                        <div class="order-item-header">
+                            <span class="order-id">Order #{{ order.order_id }}</span>
+                            <span class="order-status status-{{ order.status }}">{{ order.status }}</span>
+                        </div>
+                        <div class="order-item-body">
+                            <p><strong>{{ order.customer_name }}</strong></p>
+                            <p class="order-address">{{ order.customer_address or 'No address available' }}</p>
+                            <p class="order-total">Total: ${{ "%.2f"|format(order.total|float) }}</p>
+                        </div>
+                        <button class="btn btn-sm btn-primary add-order-btn" 
+                                data-order-id="{{ order.order_id }}"
+                                data-address="{{ order.customer_address }}"
+                                data-name="{{ order.customer_name }}"
+                                {% if not order.customer_address %}disabled title="No address available"{% endif %}>
+                            Add to Route
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="route-optimizer-map-container">
+            <div id="routeMap" class="route-map"></div>
+            <div class="route-map-controls">
+                <button class="btn btn-sm btn-secondary" id="clearRouteBtn" style="display: none;">
+                    <span class="material-symbols-outlined">clear</span>
+                    Clear Route
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Stop Modal -->
+<div id="addStopModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add Delivery Stop</h3>
+            <button class="modal-close" id="closeModalBtn">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="stopAddress" class="form-input" placeholder="Enter delivery address">
+            </div>
+            <div class="form-group">
+                <label>Name/Description</label>
+                <input type="text" id="stopName" class="form-input" placeholder="Customer name or description">
+            </div>
+            <div class="form-group">
+                <label>Priority</label>
+                <select id="stopPriority" class="form-input">
+                    <option value="3">Low</option>
+                    <option value="2" selected>Medium</option>
+                    <option value="1">High</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="stopUrgent"> Urgent Delivery
+                </label>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" id="cancelAddStopBtn">Cancel</button>
+            <button class="btn btn-primary" id="confirmAddStopBtn">Add Stop</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+.route-optimizer-container {
+    padding: 2rem;
+    max-width: 100%;
+    height: calc(100vh - 80px);
+    display: flex;
+    flex-direction: column;
+}
+
+.route-optimizer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid rgba(30, 58, 138, 0.1);
+}
+
+.route-optimizer-header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #FF8C00 0%, #FF6B35 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin: 0;
+}
+
+.route-optimizer-subtitle {
+    color: #64748b;
+    margin: 0.5rem 0 0 0;
+    font-size: 0.9rem;
+}
+
+.route-optimizer-actions {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.route-optimizer-layout {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 1.5rem;
+    flex: 1;
+    min-height: 0;
+}
+
+.route-optimizer-sidebar {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    overflow-y: auto;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.route-section {
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(30, 58, 138, 0.1);
+}
+
+.route-section:last-child {
+    border-bottom: none;
+}
+
+.route-section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #1e3a8a;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.route-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.route-input-group {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.route-input {
+    flex: 1;
+    padding: 0.75rem;
+    border: 1px solid rgba(30, 58, 138, 0.2);
+    border-radius: 8px;
+    font-size: 0.9rem;
+}
+
+.route-input:focus {
+    outline: none;
+    border-color: #FF8C00;
+    box-shadow: 0 0 0 3px rgba(255, 140, 0, 0.1);
+}
+
+.route-info {
+    font-size: 0.85rem;
+    color: #64748b;
+    padding: 0.5rem;
+    background: rgba(30, 58, 138, 0.05);
+    border-radius: 6px;
+}
+
+.stops-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.stop-item {
+    background: rgba(30, 58, 138, 0.05);
+    padding: 1rem;
+    border-radius: 8px;
+    border-left: 3px solid #1e3a8a;
+    position: relative;
+}
+
+.stop-item.urgent {
+    border-left-color: #ea4335;
+    background: rgba(234, 67, 53, 0.05);
+}
+
+.stop-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.stop-item-title {
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.stop-item-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.stop-item-body {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-bottom: 0.5rem;
+}
+
+.route-optimizer-map-container {
+    position: relative;
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.route-map {
+    width: 100%;
+    height: 100%;
+}
+
+.route-map-controls {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1000;
+}
+
+.route-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem;
+    background: rgba(30, 58, 138, 0.05);
+    border-radius: 6px;
+}
+
+.stat-label {
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.stat-value {
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.order-item {
+    background: rgba(30, 58, 138, 0.05);
+    padding: 1rem;
+    border-radius: 8px;
+    border: 1px solid rgba(30, 58, 138, 0.1);
+}
+
+.order-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.order-id {
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.order-status {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.status-pending {
+    background: #fbbc04;
+    color: #fff;
+}
+
+.status-out_for_delivery {
+    background: #4285f4;
+    color: #fff;
+}
+
+.order-item-body {
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.order-address {
+    color: #64748b;
+    font-size: 0.85rem;
+    margin: 0.25rem 0;
+}
+
+.order-total {
+    color: #64748b;
+    margin-top: 0.25rem;
+    font-weight: 600;
+}
+
+.badge {
+    background: #FF8C00;
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-left: 0.5rem;
+}
+
+/* Modal Styles */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+
+.modal-content {
+    background: white;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem;
+    border-bottom: 1px solid rgba(30, 58, 138, 0.1);
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: #1e3a8a;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-body {
+    padding: 1.5rem;
+}
+
+.modal-footer {
+    padding: 1.5rem;
+    border-top: 1px solid rgba(30, 58, 138, 0.1);
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: #1e3a8a;
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.form-input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid rgba(30, 58, 138, 0.2);
+    border-radius: 8px;
+    font-size: 0.9rem;
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: #FF8C00;
+    box-shadow: 0 0 0 3px rgba(255, 140, 0, 0.1);
+}
+
+@media (max-width: 1024px) {
+    .route-optimizer-layout {
+        grid-template-columns: 1fr;
+    }
+    
+    .route-optimizer-sidebar {
+        max-height: 400px;
+    }
+}
+</style>
+
+<script>
+// Route Optimizer JavaScript
+// Try to use Flask proxy first, fallback to direct backend
+const API_BASE_URL = '/api/route-optimizer';
+const BACKEND_DIRECT_URL = 'http://localhost:5000/api/optimize';
+
+let map;
+let startMarker;
+let stopMarkers = [];
+let routePolylines = [];
+let startLocation = null;
+let stops = [];
+let optimizedRoute = null;
+
+// Initialize map
+function initMap() {
+    map = L.map('routeMap').setView([40.7128, -74.0060], 13);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+    
+    // Add click handler to map
+    map.on('click', function(e) {
+        // Could add stop on click if needed
+    });
+}
+
+// Geocode address
+async function geocodeAddress(address) {
+    try {
+        let response = await fetch(`${API_BASE_URL}/geocode`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ address })
+        });
+        
+        // If proxy fails, try direct backend
+        if (!response.ok && response.status === 503) {
+            response = await fetch(`${BACKEND_DIRECT_URL}/geocode`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ address })
+            });
+        }
+        
+        if (!response.ok) {
+            throw new Error('Geocoding failed');
+        }
+        
+        const data = await response.json();
+        return data;
+    } catch (error) {
+        console.error('Geocoding error:', error);
+        throw error;
+    }
+}
+
+// Optimize route
+async function optimizeRoute() {
+    if (!startLocation || stops.length === 0) {
+        alert('Please set a start location and add at least one stop');
+        return;
+    }
+    
+    const optimizeBtn = document.getElementById('optimizeBtn');
+    optimizeBtn.disabled = true;
+    optimizeBtn.innerHTML = '<span class="material-symbols-outlined">hourglass_empty</span> Optimizing...';
+    
+    try {
+        let response = await fetch(API_BASE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                stops: stops,
+                startLocation: startLocation,
+                options: { includeInstructions: true }
+            })
+        });
+        
+        // If proxy fails, try direct backend
+        if (!response.ok && response.status === 503) {
+            response = await fetch(BACKEND_DIRECT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    stops: stops,
+                    startLocation: startLocation,
+                    options: { includeInstructions: true }
+                })
+            });
+        }
+        
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.message || 'Failed to optimize route');
+        }
+        
+        const result = await response.json();
+        optimizedRoute = result;
+        displayOptimizedRoute(result);
+        displayRouteStats(result);
+        
+        document.getElementById('clearRouteBtn').style.display = 'block';
+        document.getElementById('routeStatsSection').style.display = 'block';
+    } catch (error) {
+        console.error('Optimization error:', error);
+        alert('Failed to optimize route. Make sure the route optimization server is running on port 5000.\n\nTo start it, run: cd "Route Optimization/server" && node index.js');
+    } finally {
+        optimizeBtn.disabled = false;
+        optimizeBtn.innerHTML = '<span class="material-symbols-outlined">route</span> Optimize Route';
+    }
+}
+
+// Display optimized route on map
+function displayOptimizedRoute(result) {
+    // Clear existing route lines
+    routePolylines.forEach(line => map.removeLayer(line));
+    routePolylines = [];
+    
+    if (!result.route || result.route.length === 0) return;
+    
+    const route = result.route;
+    
+    // Draw route lines
+    for (let i = 0; i < route.length - 1; i++) {
+        const current = route[i];
+        const next = route[i + 1];
+        
+        if (current.lat && current.lng && next.lat && next.lng) {
+            const polyline = L.polyline(
+                [[current.lat, current.lng], [next.lat, next.lng]],
+                { color: '#FF8C00', weight: 4, opacity: 0.7 }
+            ).addTo(map);
+            routePolylines.push(polyline);
+        }
+    }
+    
+    // Fit map to show all markers
+    const bounds = [];
+    if (startLocation) bounds.push([startLocation.lat, startLocation.lng]);
+    stops.forEach(stop => bounds.push([stop.lat, stop.lng]));
+    if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [50, 50] });
+    }
+}
+
+// Display route statistics
+function displayRouteStats(result) {
+    const statsContainer = document.getElementById('routeStats');
+    const stats = result.statistics || {};
+    
+    statsContainer.innerHTML = `
+        <div class="stat-item">
+            <span class="stat-label">Total Distance</span>
+            <span class="stat-value">${(stats.totalDistance || 0).toFixed(2)} km</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Total Time</span>
+            <span class="stat-value">${(stats.totalTime || 0).toFixed(0)} min</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Number of Stops</span>
+            <span class="stat-value">${stops.length}</span>
+        </div>
+    `;
+}
+
+// Add stop
+async function addStop(address, name, priority, urgent) {
+    try {
+        const geocodeResult = await geocodeAddress(address);
+        
+        if (!geocodeResult.lat || !geocodeResult.lng) {
+            alert('Could not find location for that address');
+            return;
+        }
+        
+        const stop = {
+            id: Date.now().toString(),
+            name: name || address,
+            address: address,
+            lat: geocodeResult.lat,
+            lng: geocodeResult.lng,
+            priority: parseInt(priority) || 3,
+            urgent: urgent || false
+        };
+        
+        stops.push(stop);
+        updateStopsList();
+        addStopMarker(stop);
+        
+        return stop;
+    } catch (error) {
+        console.error('Add stop error:', error);
+        alert('Failed to add stop');
+    }
+}
+
+// Add stop marker to map
+function addStopMarker(stop) {
+    const marker = L.marker([stop.lat, stop.lng], {
+        icon: L.divIcon({
+            className: 'custom-marker',
+            html: `<div style="background: ${stop.urgent ? '#ea4335' : '#1e3a8a'}; color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">${stops.length}</div>`,
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+        })
+    }).addTo(map);
+    
+    marker.bindPopup(`<strong>${stop.name}</strong><br>${stop.address}`);
+    stopMarkers.push(marker);
+}
+
+// Update stops list in sidebar
+function updateStopsList() {
+    const stopsList = document.getElementById('stopsList');
+    const count = document.getElementById('stopsCount');
+    
+    count.textContent = stops.length;
+    
+    stopsList.innerHTML = stops.map((stop, index) => `
+        <div class="stop-item ${stop.urgent ? 'urgent' : ''}">
+            <div class="stop-item-header">
+                <span class="stop-item-title">Stop #${index + 1}: ${stop.name}</span>
+                <div class="stop-item-actions">
+                    <button class="btn btn-sm btn-secondary remove-stop-btn" data-stop-id="${stop.id}">
+                        <span class="material-symbols-outlined">delete</span>
+                    </button>
+                </div>
+            </div>
+            <div class="stop-item-body">
+                <div>${stop.address}</div>
+                <div>Priority: ${stop.priority === 1 ? 'High' : stop.priority === 2 ? 'Medium' : 'Low'}</div>
+                ${stop.urgent ? '<div style="color: #ea4335; font-weight: 600;">⚠️ Urgent</div>' : ''}
+            </div>
+        </div>
+    `).join('');
+    
+    // Add event listeners for remove buttons
+    document.querySelectorAll('.remove-stop-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const stopId = this.getAttribute('data-stop-id');
+            removeStop(stopId);
+        });
+    });
+}
+
+// Remove stop
+function removeStop(stopId) {
+    const index = stops.findIndex(s => s.id === stopId);
+    if (index !== -1) {
+        stops.splice(index, 1);
+        if (stopMarkers[index]) {
+            map.removeLayer(stopMarkers[index]);
+            stopMarkers.splice(index, 1);
+        }
+        updateStopsList();
+    }
+}
+
+// Set start location
+async function setStartLocation(address) {
+    try {
+        const geocodeResult = await geocodeAddress(address);
+        
+        if (!geocodeResult.lat || !geocodeResult.lng) {
+            alert('Could not find location for that address');
+            return;
+        }
+        
+        startLocation = {
+            lat: geocodeResult.lat,
+            lng: geocodeResult.lng,
+            name: geocodeResult.address || address
+        };
+        
+        // Update marker
+        if (startMarker) {
+            map.removeLayer(startMarker);
+        }
+        
+        startMarker = L.marker([startLocation.lat, startLocation.lng], {
+            icon: L.divIcon({
+                className: 'custom-marker',
+                html: '<div style="background: #FF8C00; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">🚚</div>',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+            })
+        }).addTo(map);
+        
+        startMarker.bindPopup(`<strong>Start Location</strong><br>${startLocation.name}`);
+        
+        document.getElementById('startLocationInfo').textContent = startLocation.name;
+    } catch (error) {
+        console.error('Set start location error:', error);
+        alert('Failed to set start location');
+    }
+}
+
+// Use current location
+function useCurrentLocation() {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                
+                // Reverse geocode to get address
+                try {
+                    let response = await fetch(`${API_BASE_URL}/geocode/reverse`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ lat, lng })
+                    });
+                    
+                    // If proxy fails, try direct backend
+                    if (!response.ok && response.status === 503) {
+                        response = await fetch(`${BACKEND_DIRECT_URL}/geocode/reverse`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ lat, lng })
+                        });
+                    }
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        await setStartLocation(data.address || `${lat}, ${lng}`);
+                    } else {
+                        await setStartLocation(`${lat}, ${lng}`);
+                    }
+                } catch (error) {
+                    await setStartLocation(`${lat}, ${lng}`);
+                }
+            },
+            (error) => {
+                alert('Could not get your location. Please enter an address manually.');
+            }
+        );
+    } else {
+        alert('Geolocation is not supported by your browser.');
+    }
+}
+
+// Event Listeners
+document.addEventListener('DOMContentLoaded', function() {
+    initMap();
+    
+    // Start location
+    document.getElementById('startAddress').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            setStartLocation(this.value);
+        }
+    });
+    
+    document.getElementById('useCurrentLocationBtn').addEventListener('click', useCurrentLocation);
+    
+    // Optimize button
+    document.getElementById('optimizeBtn').addEventListener('click', optimizeRoute);
+    
+    // Add stop modal
+    const addStopModal = document.getElementById('addStopModal');
+    document.getElementById('addStopBtn').addEventListener('click', () => {
+        addStopModal.style.display = 'flex';
+    });
+    
+    document.getElementById('closeModalBtn').addEventListener('click', () => {
+        addStopModal.style.display = 'none';
+    });
+    
+    document.getElementById('cancelAddStopBtn').addEventListener('click', () => {
+        addStopModal.style.display = 'none';
+    });
+    
+    document.getElementById('confirmAddStopBtn').addEventListener('click', async () => {
+        const address = document.getElementById('stopAddress').value;
+        const name = document.getElementById('stopName').value;
+        const priority = document.getElementById('stopPriority').value;
+        const urgent = document.getElementById('stopUrgent').checked;
+        
+        if (!address) {
+            alert('Please enter an address');
+            return;
+        }
+        
+        await addStop(address, name, priority, urgent);
+        addStopModal.style.display = 'none';
+        
+        // Reset form
+        document.getElementById('stopAddress').value = '';
+        document.getElementById('stopName').value = '';
+        document.getElementById('stopPriority').value = '2';
+        document.getElementById('stopUrgent').checked = false;
+    });
+    
+    // Load orders as stops
+    document.querySelectorAll('.add-order-btn').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            if (this.disabled) return;
+            
+            const orderId = this.getAttribute('data-order-id');
+            const address = this.getAttribute('data-address');
+            const customerName = this.getAttribute('data-name');
+            
+            if (!address) {
+                alert('No address available for this order');
+                return;
+            }
+            
+            await addStop(address, `Order #${orderId} - ${customerName}`, 2, false);
+            
+            // Disable button after adding
+            this.disabled = true;
+            this.textContent = 'Added';
+            this.classList.remove('btn-primary');
+            this.classList.add('btn-secondary');
+        });
+    });
+    
+    // Clear route
+    document.getElementById('clearRouteBtn').addEventListener('click', function() {
+        routePolylines.forEach(line => map.removeLayer(line));
+        routePolylines = [];
+        optimizedRoute = null;
+        this.style.display = 'none';
+        document.getElementById('routeStatsSection').style.display = 'none';
+    });
+});
+</script>
+{% endblock %}
+

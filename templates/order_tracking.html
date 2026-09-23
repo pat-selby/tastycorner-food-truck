@@ -1,0 +1,604 @@
+{% extends "base.html" %}
+
+{% block title %}Track Your Order - TastyCorner{% endblock %}
+
+{% block content %}
+<div class="order-tracking-container">
+    <div class="tracking-header">
+        <div>
+            <h1>📍 Track Your Order</h1>
+            <p class="tracking-subtitle">Order #{{ order.order_id }}</p>
+        </div>
+        <div class="tracking-status-badge status-{{ order.status }}">
+            {{ order.status|title }}
+        </div>
+    </div>
+
+    <div class="tracking-layout">
+        <!-- Order Info Sidebar -->
+        <div class="tracking-sidebar">
+            <div class="order-details-card">
+                <h3>Order Details</h3>
+                <div class="order-detail-item">
+                    <span class="detail-label">Order #</span>
+                    <span class="detail-value">{{ order.order_id }}</span>
+                </div>
+                <div class="order-detail-item">
+                    <span class="detail-label">Placed</span>
+                    <span class="detail-value">{{ order.created_at }}</span>
+                </div>
+                <div class="order-detail-item">
+                    <span class="detail-label">Total</span>
+                    <span class="detail-value">${{ "%.2f"|format(order.total|float) }}</span>
+                </div>
+            </div>
+
+            <div class="delivery-info-card">
+                <h3>Delivery Information</h3>
+                <div class="delivery-address">
+                    <span class="material-symbols-outlined">location_on</span>
+                    <div>
+                        <div class="address-label">Delivery Address</div>
+                        <div class="address-value" id="deliveryAddress">{{ customer_address }}</div>
+                        <button class="btn btn-sm btn-secondary" id="changeAddressBtn" style="margin-top: 0.5rem; display: none;">
+                            <span class="material-symbols-outlined">edit</span>
+                            Change Address
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="eta-card" id="etaCard">
+                <h3>Estimated Arrival</h3>
+                <div class="eta-time" id="etaTime">Calculating...</div>
+                <div class="eta-distance" id="etaDistance"></div>
+            </div>
+
+            <div class="order-items-card">
+                <h3>Items</h3>
+                <div class="items-list">
+                    {% for item in order['items'] %}
+                    <div class="item-row">
+                        <span>{{ item.name }} x{{ item.quantity }}</span>
+                        <span>${{ "%.2f"|format(item.price * item.quantity) }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="tracking-map-container">
+            <div id="trackingMap" class="tracking-map"></div>
+            
+            <!-- Driver Info Card -->
+            <div class="driver-info-card" id="driverInfoCard" style="display: none;">
+                <div class="driver-avatar">🚚</div>
+                <div class="driver-info">
+                    <div class="driver-name" id="driverName">Driver</div>
+                    <div class="driver-status" id="driverStatus">On the way</div>
+                </div>
+            </div>
+
+            <!-- Status Timeline -->
+            <div class="status-timeline">
+                <div class="timeline-item {% if order.status == 'pending' %}active{% endif %}">
+                    <div class="timeline-icon">📋</div>
+                    <div class="timeline-content">
+                        <div class="timeline-title">Order Placed</div>
+                        <div class="timeline-time">{{ order.created_at }}</div>
+                    </div>
+                </div>
+                <div class="timeline-item {% if order.status == 'preparing' %}active{% endif %}">
+                    <div class="timeline-icon">👨‍🍳</div>
+                    <div class="timeline-content">
+                        <div class="timeline-title">Preparing</div>
+                        <div class="timeline-time">-</div>
+                    </div>
+                </div>
+                <div class="timeline-item {% if order.status == 'out_for_delivery' %}active{% endif %}">
+                    <div class="timeline-icon">🚚</div>
+                    <div class="timeline-content">
+                        <div class="timeline-title">Out for Delivery</div>
+                        <div class="timeline-time" id="outForDeliveryTime">-</div>
+                    </div>
+                </div>
+                <div class="timeline-item {% if order.status == 'completed' %}active{% endif %}">
+                    <div class="timeline-icon">✅</div>
+                    <div class="timeline-content">
+                        <div class="timeline-title">Delivered</div>
+                        <div class="timeline-time" id="deliveredTime">-</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+.order-tracking-container {
+    padding: 2rem;
+    max-width: 1400px;
+    margin: 0 auto;
+    min-height: calc(100vh - 80px);
+}
+
+.tracking-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid rgba(30, 58, 138, 0.1);
+}
+
+.tracking-header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #FF8C00 0%, #FF6B35 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin: 0;
+}
+
+.tracking-subtitle {
+    color: #64748b;
+    margin: 0.5rem 0 0 0;
+    font-size: 1rem;
+}
+
+.tracking-status-badge {
+    padding: 0.75rem 1.5rem;
+    border-radius: 25px;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.status-pending {
+    background: #fbbc04;
+    color: #fff;
+}
+
+.status-preparing {
+    background: #4285f4;
+    color: #fff;
+}
+
+.status-out_for_delivery {
+    background: #34a853;
+    color: #fff;
+}
+
+.status-completed {
+    background: #1e3a8a;
+    color: #fff;
+}
+
+.tracking-layout {
+    display: grid;
+    grid-template-columns: 350px 1fr;
+    gap: 1.5rem;
+}
+
+.tracking-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.order-details-card,
+.delivery-info-card,
+.eta-card,
+.order-items-card {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.order-details-card h3,
+.delivery-info-card h3,
+.eta-card h3,
+.order-items-card h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #1e3a8a;
+    margin-bottom: 1rem;
+}
+
+.order-detail-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid rgba(30, 58, 138, 0.1);
+}
+
+.order-detail-item:last-child {
+    border-bottom: none;
+}
+
+.detail-label {
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.detail-value {
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.delivery-address {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.address-label {
+    font-size: 0.75rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 0.25rem;
+}
+
+.address-value {
+    font-weight: 500;
+    color: #1e3a8a;
+}
+
+.eta-time {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #FF8C00;
+    margin: 0.5rem 0;
+}
+
+.eta-distance {
+    font-size: 0.9rem;
+    color: #64748b;
+}
+
+.items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.item-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    font-size: 0.9rem;
+}
+
+.tracking-map-container {
+    position: relative;
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    min-height: 600px;
+}
+
+.tracking-map {
+    width: 100%;
+    height: 100%;
+    min-height: 600px;
+}
+
+.driver-info-card {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    background: white;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-left: 4px solid #FF8C00;
+}
+
+.driver-avatar {
+    font-size: 2rem;
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 140, 0, 0.1);
+    border-radius: 50%;
+}
+
+.driver-name {
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.driver-status {
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.status-timeline {
+    position: absolute;
+    bottom: 1rem;
+    left: 1rem;
+    right: 1rem;
+    background: white;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    display: flex;
+    justify-content: space-around;
+}
+
+.timeline-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    position: relative;
+    opacity: 0.4;
+}
+
+.timeline-item.active {
+    opacity: 1;
+}
+
+.timeline-item.active .timeline-icon {
+    background: rgba(255, 140, 0, 0.2);
+    border: 2px solid #FF8C00;
+}
+
+.timeline-icon {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(30, 58, 138, 0.1);
+    border-radius: 50%;
+    font-size: 1.5rem;
+}
+
+.timeline-content {
+    text-align: center;
+}
+
+.timeline-title {
+    font-weight: 600;
+    color: #1e3a8a;
+    font-size: 0.85rem;
+}
+
+.timeline-time {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.25rem;
+}
+
+@media (max-width: 1024px) {
+    .tracking-layout {
+        grid-template-columns: 1fr;
+    }
+    
+    .tracking-sidebar {
+        order: 2;
+    }
+}
+</style>
+
+<script>
+// Order Tracking JavaScript
+const ORDER_ID = {{ order.order_id }};
+let map;
+let driverMarker;
+let routePolyline;
+let trackingInterval;
+
+// Initialize map
+function initTrackingMap() {
+    map = L.map('trackingMap').setView([40.7128, -74.0060], 13);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+    
+    // Add delivery address marker
+    {% if customer_address %}
+    // This would be geocoded in real implementation
+    const deliveryLat = 40.7128; // Placeholder
+    const deliveryLng = -74.0060; // Placeholder
+    
+    L.marker([deliveryLat, deliveryLng], {
+        icon: L.divIcon({
+            className: 'custom-marker',
+            html: '<div style="background: #1e3a8a; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">🏠</div>',
+            iconSize: [40, 40],
+            iconAnchor: [20, 20]
+        })
+    }).addTo(map).bindPopup('Delivery Address');
+    {% endif %}
+}
+
+// Fetch driver location and update map
+async function updateDriverLocation() {
+    try {
+        const response = await fetch(`/api/tracking/${ORDER_ID}`);
+        if (!response.ok) return;
+        
+        const data = await response.json();
+        
+        if (data.driver_location) {
+            const lat = data.driver_location.lat;
+            const lng = data.driver_location.lng;
+            
+            // Update or create driver marker
+            if (driverMarker) {
+                driverMarker.setLatLng([lat, lng]);
+            } else {
+                driverMarker = L.marker([lat, lng], {
+                    icon: L.divIcon({
+                        className: 'custom-marker',
+                        html: '<div style="background: #FF8C00; color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); animation: pulse 2s infinite;">🚚</div>',
+                        iconSize: [50, 50],
+                        iconAnchor: [25, 25]
+                    })
+                }).addTo(map);
+                
+                document.getElementById('driverInfoCard').style.display = 'flex';
+            }
+            
+            // Update driver info
+            if (data.driver_name) {
+                document.getElementById('driverName').textContent = data.driver_name;
+            }
+            
+            // Update ETA
+            if (data.eta) {
+                document.getElementById('etaTime').textContent = data.eta;
+            }
+            if (data.distance) {
+                document.getElementById('etaDistance').textContent = `${data.distance} km away`;
+            }
+            
+            // Draw route if available
+            if (data.route && data.route.length > 0) {
+                if (routePolyline) {
+                    map.removeLayer(routePolyline);
+                }
+                routePolyline = L.polyline(data.route, {
+                    color: '#FF8C00',
+                    weight: 4,
+                    opacity: 0.7
+                }).addTo(map);
+                
+                // Fit map to show route
+                map.fitBounds(routePolyline.getBounds(), { padding: [50, 50] });
+            }
+        }
+        
+        // Update order status
+        if (data.status) {
+            if (data.status !== lastStatus) {
+                lastStatus = data.status;
+                updateStatusTimeline(data.status);
+                
+                // Send notification if permission granted
+                if (Notification.permission === 'granted') {
+                    new Notification('Order Status Updated', {
+                        body: `Order #${ORDER_ID} is now ${data.status}`,
+                        icon: '/static/images/fav.png',
+                        tag: `order-${ORDER_ID}`
+                    });
+                }
+            }
+        }
+        
+        // Update delivery address if changed
+        if (data.delivery_address) {
+            document.getElementById('deliveryAddress').textContent = data.delivery_address;
+        }
+    } catch (error) {
+        console.error('Tracking update error:', error);
+    }
+}
+
+// Update status timeline
+function updateStatusTimeline(status) {
+    document.querySelectorAll('.timeline-item').forEach(item => {
+        item.classList.remove('active');
+    });
+    
+    const statusMap = {
+        'pending': 0,
+        'preparing': 1,
+        'out_for_delivery': 2,
+        'completed': 3
+    };
+    
+    const index = statusMap[status] || 0;
+    const items = document.querySelectorAll('.timeline-item');
+    if (items[index]) {
+        items[index].classList.add('active');
+    }
+}
+
+// Start tracking
+function startTracking() {
+    updateDriverLocation();
+    trackingInterval = setInterval(updateDriverLocation, 5000); // Update every 5 seconds
+}
+
+// Request notification permission
+if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+}
+
+let lastStatus = '{{ order.status }}';
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    initTrackingMap();
+    
+    // Start tracking if order is out for delivery
+    {% if order.status == 'out_for_delivery' %}
+    startTracking();
+    {% endif %}
+    
+    // Check for status updates and send notifications
+    setInterval(async () => {
+        if (Notification.permission !== 'granted') return;
+        
+        try {
+            const response = await fetch(`/api/order/status/${ORDER_ID}`);
+            if (response.ok) {
+                const data = await response.json();
+                if (data.status && data.status !== lastStatus) {
+                    // Status changed - send notification
+                    new Notification('Order Status Updated', {
+                        body: `Order #${ORDER_ID} is now ${data.status}`,
+                        icon: '/static/images/fav.png',
+                        tag: `order-${ORDER_ID}`
+                    });
+                    lastStatus = data.status;
+                    updateStatusTimeline(data.status);
+                }
+            }
+        } catch (error) {
+            console.error('Error checking order status:', error);
+        }
+    }, 10000); // Check every 10 seconds
+    
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', function() {
+        if (trackingInterval) {
+            clearInterval(trackingInterval);
+        }
+    });
+});
+
+// Add pulse animation
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.1); opacity: 0.8; }
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}
+

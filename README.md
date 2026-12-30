@@ -38,13 +38,14 @@ python create_sample_employees.py
 ## Notes
 
 - **Data files are not in this repo.** The menu, orders, users, and employee databases hold local test records, so they stay out of version control. The sample data scripts above rebuild them.
-- **Set your own secret key** before running this anywhere public. The one in `app.py` is a placeholder.
+- **Set your own secret key** before running this anywhere public. The one in `ordering_app.py` is a placeholder.
 - **Payments are not implemented.** Checkout math runs locally, with a placeholder where a payment provider would go.
 
 ## Layout
 
 ```
-app.py                 Flask app and routes
+app.py                 WSGI entry and hosted availability check
+ordering_app.py        Flask ordering app and routes
 employee_system.py     staff accounts and order queue
 shuttle_system.py      delivery and shuttle routes
 enhanced_features.py   extra ordering features
